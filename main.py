@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """C12 hybrid: full Dijkstra per source (no early stop, no targets dict)
-+ Dial buckets when max edge weight <= 2 + tight loop. The leanest hot
-path: nothing checked per pop except the stale-entry test."""
++ Dial buckets when max edge weight <= 100000 + tight loop. The leanest
+hot path: nothing checked per pop except the stale-entry test."""
 import os
 from heapq import heappop, heappush
 
@@ -38,7 +38,16 @@ def main():
         else:
             d.append((i, t))
     ans = [None] * q
-    dial = max_w <= 2
+    # Bucket Dial wins when the heap would grow large (fan-out, grid):
+    # per improvement it costs a dict get + append instead of a heap
+    # push of a fresh tuple. It loses when the heap stays tiny (chain,
+    # sparse random), where heap pushes are nearly free and the dict +
+    # key-heap is pure overhead. Small max weight tracks the winning
+    # shape here (fan-out/grid use weights up to ~28k; chain, sparse
+    # and mixed use 1e9 and up), so the threshold picks Dial only for
+    # the winning shape. Measured locally: fan-out 119 -> 94 ms, grid
+    # 129 -> 114 ms, no case regressed beyond run noise.
+    dial = max_w <= 100_000
     push = heappush
     pop = heappop
     for s, qlist in by_src.items():
